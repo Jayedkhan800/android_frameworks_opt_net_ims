@@ -480,7 +480,7 @@ public class ImsManager implements FeatureUpdates {
         synchronized (IMS_MANAGER_INSTANCES) {
             instanceManager = IMS_MANAGER_INSTANCES.get(phoneId);
             if (instanceManager == null) {
-                ImsManager m = new ImsManager(context, phoneId);
+                ImsManager m = createImsManager(context, phoneId);
                 instanceManager = new InstanceManager(m);
                 IMS_MANAGER_INSTANCES.put(phoneId, instanceManager);
             }
@@ -488,6 +488,16 @@ public class ImsManager implements FeatureUpdates {
         // If the ImsManager became disconnected for some reason, try to reconnect it now.
         instanceManager.reconnect();
         return instanceManager.getInstance();
+    }
+
+    private static ImsManager createImsManager(Context context, int phoneId) {
+        try {
+            Class<?> clazz = Class.forName("com.mediatek.ims.internal.MtkImsManager");
+            return (ImsManager) clazz.getConstructor(Context.class, int.class)
+                    .newInstance(context, phoneId);
+        } catch (Exception e) {
+            return new ImsManager(context, phoneId);
+        }
     }
 
     /**
@@ -509,7 +519,7 @@ public class ImsManager implements FeatureUpdates {
         // Only listen for the READY state from the MmTelFeature here.
         ArrayList<Integer> readyFilter = new ArrayList<>();
         readyFilter.add(ImsFeature.STATE_READY);
-        return new FeatureConnector<>(context, phoneId, ImsManager::new, logPrefix, readyFilter,
+        return new FeatureConnector<>(context, phoneId, ImsManager::createImsManager, logPrefix, readyFilter,
                 listener, executor);
     }
 
@@ -2112,7 +2122,7 @@ public class ImsManager implements FeatureUpdates {
     /**
      * Do NOT use this directly, instead use {@link #getInstance(Context, int)}.
      */
-    private ImsManager(Context context, int phoneId) {
+    protected ImsManager(Context context, int phoneId) {
         mContext = context;
         mPhoneId = phoneId;
         mTelephonyManager = context.getSystemService(TelephonyManager.class);
